@@ -38,6 +38,7 @@ export default function ProjectCard({ project: p }) {
       <div className="min-w-0 w-full">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <span className="text-lg font-semibold leading-snug">{p.title}</span>
+    {p.repo && <a className="z-50" href={`https://github/${p.repo}`} target="_blank"><img className="w-5 h-5 " src="src/assets/git-svgrepo-com.svg" /></a> }
           {s && (
             <span className={`text-xs font-semibold ml-auto ${s.color}`}>
               <span aria-hidden="true">● </span>{s.label}

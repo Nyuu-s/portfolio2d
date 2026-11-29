@@ -6,9 +6,9 @@ import { TAGS } from './tags'
 //   text     -> muted plain text, joined with " · "
 export const FAMILIES = {
   language:  { label: 'Languages',  order: 0, style: 'filled' },
-  kind:      { label: 'Type',       order: 1, style: 'outlined' },
-  framework: { label: 'Frameworks', order: 2, style: 'text' },
-  context:   { label: 'Context',    order: 3, style: 'text' },
+  kind:      { label: 'Type',       order: 1, style: 'filled' },
+  framework: { label: 'Frameworks', order: 2, style: 'filled' },
+  context:   { label: 'Context',    order: 3, style: 'outlined' },
 }
 
 const FALLBACK = { label: 'Other', order: 99, style: 'text' }

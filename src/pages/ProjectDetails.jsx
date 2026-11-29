@@ -1,4 +1,4 @@
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { bySlug } from '../data/projects'
 import Blocks from '../components/Blocks'
 
@@ -6,13 +6,19 @@ import { STATUS } from '../data/status'
 
 export default function ProjectDetails() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const { key } = useLocation()
   const p = bySlug.get(id)
   if (!p) return <Navigate to="/" replace />
 
   const s = STATUS[p.status]
- 
+
+  // opened from the list in this session: go back, so the search / tag filters in the URL come back too.
+  // opened directly (shared link, reload in a new tab): there is no list behind us, so go to it.
+  const backToList = () => (key !== 'default' ? navigate(-1) : navigate('/'))
+
   return (
-    <div className="text-white my-10 mx-auto">
+    <div className="text-white mt-10 mb-24 mx-auto">
       <h1 className="flex font-bold justify-center w-full text-lg">
         {p.repo
           ? <a className="hover:text-blue-500 underline" href={`https://github.com/${p.repo}`} target="_blank" rel="noopener noreferrer">{p.title}</a>
@@ -28,6 +34,16 @@ export default function ProjectDetails() {
         </ul>
       )}
       <Blocks blocks={p.body} />
+
+      {/* stays on screen while you scroll a long page; mb-24 above keeps the end of the page clear of it */}
+      <button
+        type="button"
+        onClick={backToList}
+        aria-label="Back to the project list"
+        className="fixed bottom-4 left-4 z-10 rounded-full border border-gray-600 bg-gray-800/90 px-4 py-2 font-mono text-sm font-semibold text-white shadow-lg outline-none backdrop-blur hover:bg-gray-700 focus-visible:ring-2 focus-visible:ring-sky-400"
+      >
+        ← Projects
+      </button>
     </div>
   )
 }

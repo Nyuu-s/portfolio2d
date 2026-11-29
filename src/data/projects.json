@@ -47,7 +47,7 @@
     "title": "ILexC",
     "summary": "Simple C lexer with IBM ILE support",
     "description": "Simple C lexer with IBM ILE support",
-    "status": "hiatus",
+    "status": "off",
     "tags": ["python"],
     "repo": "Nyuu-s/ILexC",
     "body": []
@@ -96,7 +96,7 @@
     "title": "jedlex",
     "summary": "simple c lexing lib",
     "description": "simple c lexing lib",
-    "status": "hiatus",
+    "status": "on",
     "focus": true,
     "tags": ["c"],
     "repo": "Nyuu-s",

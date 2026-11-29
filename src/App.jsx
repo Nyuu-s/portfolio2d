@@ -14,15 +14,13 @@ function App() {
     // add todos here
     "Add a github button in projectCard for easier opening without checking details each time",
     "Add a last updated timestamps on project card and detail",
-    "Add a sync command to the proj helper that fetches the last push on each repo to update the timestamp"
+    "Add a sync command to the proj helper that fetches the last push on each repo to update the timestamp",
   ]
 
   return (
     <div className="App">
-    <NavLink to="/" className={ pathname == '/' ? "hidden" : "pl-10 pt-10 text-white text-lg font-mono font-semibold fixed"}> HOME </NavLink>
-
     <nav className="page pt-10 pb-6 text-white font-mono font-semibold">
-      
+
     {import.meta.env.DEV && TODOS.length > 0 && (
       <div className="mb-4 bg-red-900 p-3 text-base">
         <p>TODO:</p>

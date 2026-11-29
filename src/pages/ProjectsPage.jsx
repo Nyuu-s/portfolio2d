@@ -71,26 +71,30 @@ export default function Projects() {
 
   return (
     <div className="page text-white pb-20">
-      <div className="mb-3 flex items-center justify-between text-sm text-gray-400">
-        <p aria-live="polite">
+      {/* flex-wrap + whitespace-nowrap: on a narrow screen an entry moves to the next row whole, it is never squeezed */}
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-400">
+        <p aria-live="polite" className="mr-auto whitespace-nowrap">
           {visible.length} project{visible.length === 1 ? '' : 's'}
         </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <button
-          onClick={() => setSelectedStatus(null)}
-          className={[ !selectStatus && "underline", "rounded", "outline-none", "hover:text-white", "focus-visible:ring-20", "focus-visible:ring-sky-400"].filter(Boolean).join(" ")}> All </button>
-        {STATUS && Object.entries(STATUS).sort(([, a], [, b]) => a.order - b.order).map( ([key, value]) => ( 
-        <button
-          key={key}
-          onClick={() => setSelectedStatus(key)}
-          className={[ selectStatus === key && "underline", "rounded", "outline-none", "hover:text-white", "focus-visible:ring-2", "focus-visible:ring-sky-400"].filter(Boolean).join(" ")}> {value.label} </button>))}
-       {activeTags.length > 0 && (
-          <button
-            onClick={() => update({ tags: '' })}
-            className="rounded underline outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-sky-400"
-          >
-            Clear tags ({activeTags.length})
-          </button>
-        )}
+            onClick={() => setSelectedStatus(null)}
+            className={[ !selectStatus && "underline", "whitespace-nowrap", "rounded", "outline-none", "hover:text-white", "focus-visible:ring-2", "focus-visible:ring-sky-400"].filter(Boolean).join(" ")}>All</button>
+          {STATUS && Object.entries(STATUS).sort(([, a], [, b]) => a.order - b.order).map(([key, value]) => (
+            <button
+              key={key}
+              onClick={() => setSelectedStatus(key)}
+              className={[ selectStatus === key && "underline", "whitespace-nowrap", "rounded", "outline-none", "hover:text-white", "focus-visible:ring-2", "focus-visible:ring-sky-400"].filter(Boolean).join(" ")}>{value.label}</button>
+          ))}
+          {activeTags.length > 0 && (
+            <button
+              onClick={() => update({ tags: '' })}
+              className="whitespace-nowrap rounded underline outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-sky-400"
+            >
+              Clear tags ({activeTags.length})
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex items-stretch gap-2">
