@@ -4,6 +4,8 @@ import { createInterface } from 'node:readline/promises'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { parseRepo } from '../src/data/repo.js'
+import { isDateString } from '../src/data/dates.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DATA = path.join(ROOT, 'src/data/projects.json')
@@ -58,6 +60,8 @@ function validate(list, tags) {
     for (const k of ['title', 'summary', 'description'])
       if (typeof p[k] !== 'string' || !p[k].trim()) return `${p.slug}: "${k}" is required`
     if ('image' in p && typeof p.image !== 'string') return `${p.slug}: "image" must be a string`
+    if ('updated' in p && !isDateString(p.updated))
+      return `${p.slug}: "updated" must be a real date as YYYY-MM-DD (not a full timestamp like 2026-11-27T10:00:00Z)`
     if ('focus' in p && typeof p.focus !== 'boolean') return `${p.slug}: "focus" must be true or false`
     if (!STATUSES.includes(p.status)) return `${p.slug}: status must be one of ${STATUSES.join(', ')}`
     if (!Array.isArray(p.tags)) return `${p.slug}: tags must be an array`
@@ -309,8 +313,8 @@ async function toggleFocus(slugArg) {
   console.log(`"${slug}" is ${on ? 'now' : 'no longer'} in focus.`)
 }
 
-const BULK_TEXT = ['title', 'summary', 'description', 'image', 'repo']
-const BULK_OPTIONAL = ['image', 'repo'] // an empty value removes these
+const BULK_TEXT = ['title', 'summary', 'description', 'image', 'repo', 'updated']
+const BULK_OPTIONAL = ['image', 'repo', 'updated'] // an empty value removes these
 const BULK_FIELDS = ['status', 'focus', 'tags', ...BULK_TEXT]
 const YES = ['true', 'yes', 'y', 'on', '1']
 const NO = ['false', 'no', 'n', 'off', '0']
@@ -377,37 +381,93 @@ async function bulk(field, value, ...rest) {
   for (const [k, t] of Object.entries(created)) console.log(`Created tag "${k}" (${t.label}, ${t.color}).`)
 }
 
-async function sync(){
-  console.log("synch... " )
-  const list = await load()
-  const repos = list.map(el => el.repo)
-  const valid = repos.filter( r => /^[\w.-]+\/[\w.-]+$/.test(r ?? ''))
-  const skipped = repos.filter(r => !valid.includes(r))
+// ---------- sync: last push dates from GitHub ----------
 
-  const fields = valid.map((r,i) => {
-    const [owner , name] = r.split('/');
-    return `r${i}: repository(owner: "${owner}", name: "${name}") { pushedAt }`;
+const GITHUB_GRAPHQL = 'https://api.github.com/graphql'
+const SYNC_CHUNK = 50 // repositories per request
+
+// repos: [{ owner, name }] -> Map("owner/name" lowercased -> ISO pushedAt, or null when GitHub can't show that repo)
+async function pushedDates(repos, token) {
+  const out = new Map()
+  for (let c = 0; c < repos.length; c += SYNC_CHUNK) {
+    const chunk = repos.slice(c, c + SYNC_CHUNK)
+    const fields = chunk.map((r, i) => `r${i}: repository(owner: ${JSON.stringify(r.owner)}, name: ${JSON.stringify(r.name)}) { pushedAt }`)
+
+    let res
+    try {
+      res = await fetch(GITHUB_GRAPHQL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: `{ ${fields.join('\n')} }` }),
+        signal: AbortSignal.timeout(15_000),
+      })
+    } catch (e) {
+      throw new Error(`Could not reach GitHub: ${e.name === 'TimeoutError' ? 'no answer after 15 s' : e.message}`)
+    }
+
+    const body = await res.json().catch(() => null)
+    if (!res.ok) throw new Error(`GitHub answered HTTP ${res.status}${body?.message ? `: ${body.message}` : ''}`)
+    if (!body?.data) throw new Error(`Unexpected GitHub answer: ${JSON.stringify(body?.errors ?? body)}`)
+
+    // A repo that doesn't exist / isn't visible to the token comes back as data.rN = null plus an error whose path is ["rN"].
+    // An error without such a path (rate limit, bad query...) is a real failure.
+    for (const e of body.errors ?? []) {
+      const alias = e.path?.[0]
+      if (typeof alias !== 'string' || !(alias in body.data)) throw new Error(`GitHub error: ${e.message}`)
+    }
+    chunk.forEach((r, i) => out.set(`${r.owner}/${r.name}`.toLowerCase(), body.data[`r${i}`]?.pushedAt ?? null))
+  }
+  return out
+}
+
+async function sync(...flags) {
+  const dry = flags.includes('--dry')
+  if (flags.some((f) => f !== '--dry')) return usage()
+
+  const token = process.env.GITHUB_TOKEN?.trim()
+  if (!token) throw new Error('GITHUB_TOKEN is not set (put GITHUB_TOKEN=... in .env, or export it in your shell).')
+
+  const [list, tags] = await Promise.all([load(), tagKeys()])
+  const keyOf = (r) => `${r.owner}/${r.name}`.toLowerCase()
+  const refs = list.map((p) => parseRepo(p.repo))
+  const unique = [...new Map(refs.filter(Boolean).map((r) => [keyOf(r), r])).values()]
+  if (!unique.length) return console.log('No project has a GitHub repo.')
+
+  console.log(`Asking GitHub about ${unique.length} repo${unique.length > 1 ? 's' : ''}...`)
+  const pushed = await pushedDates(unique, token)
+
+  const rows = []
+  let changed = 0
+  const next = list.map((p, i) => {
+    const row = { '#': i + 1, slug: p.slug, repo: p.repo ?? '', before: p.updated ?? '-', after: '-', result: '' }
+    if (!refs[i]) {
+      if (!p.repo) return p // nothing to sync, not worth a line
+      rows.push({ ...row, result: 'skipped: not a GitHub repo' })
+      return p
+    }
+    const date = pushed.get(keyOf(refs[i]))?.slice(0, 10) // "2026-11-27T10:15:30Z" -> "2026-11-27"
+    if (!isDateString(date)) {
+      rows.push({ ...row, result: 'kept: not found / no access' })
+      return p
+    }
+    row.after = date
+    if (date === p.updated) {
+      rows.push({ ...row, result: 'unchanged' })
+      return p
+    }
+    changed++
+    rows.push({ ...row, result: p.updated ? 'updated' : 'added' })
+    return setField(p, 'updated', date)
   })
-  const res = await fetch('https://api.github.com/graphql', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ query: `{ ${fields.join('\n')} }`}),
-  });
-  if(!res.ok) throw new Error(`HTTP ${res.status}`);
-  const {data, errors} = await res.json();
-  if(!data) throw new Error(JSON.stringify(errors));
 
-  const results = valid.map((repo,i) => ({
-    repo,
-    pushed_at: data[`r${i}`]?.pushedAt ?? null,
-  }));
+  console.table(rows)
+  if (rows.some((r) => r.result.startsWith('kept')))
+    console.log('"not found / no access": the repo is private or misspelled, or the token cannot see it (see the token\'s repository access).')
 
-  console.table(results)
-  if(errors) console.warn('Not found / inaccessible:', errors.map(e => e.path?.[0]));
-
+  if (!changed) return console.log('Nothing to change.')
+  if (dry) return console.log(`Dry run: ${changed} project(s) would change, nothing written.`)
+  await save(next, tags)
+  console.log(`Wrote ${changed} change${changed > 1 ? 's' : ''} to src/data/projects.json.`)
 }
 
 function usage() {
@@ -421,7 +481,7 @@ function usage() {
   rm [slug|number]            delete a project
   mv <slug|number> <position> move a project (1 = top of the list)
   focus [slug|number]         toggle "currently in focus"
-  sync                        fetch last update dates from github
+  sync [--dry]                set "updated" from each repo's last push on GitHub (needs GITHUB_TOKEN)
 
 A number is the one printed by "ls". Numbers change when you add, move or delete
 projects, so run "ls" first. Targets are comma separated and can mix numbers and slugs.
@@ -430,6 +490,7 @@ Bulk fields (edit:<field>):
   status       ${STATUSES.join(' | ')}
   focus        on | off
   tags         cpp,gui  replaces the tags   |   +cpp,-gui  adds / removes
+  updated      YYYY-MM-DD ("" removes it)
   title summary description image repo     text ("" removes image and repo)
 
 Examples:
@@ -438,6 +499,8 @@ Examples:
   npm run proj -- edit:status off 1,5,6,my-slug,9
   npm run proj -- edit:tags +opengl,-gui 2,4
   npm run proj -- edit:focus on my-slug
+  npm run proj -- edit:updated 2026-11-27 3
+  npm run proj -- sync --dry
 
 Editor: $VISUAL or $EDITOR, else "code --wait", else notepad / nano.`)
 }
