@@ -3,6 +3,7 @@ import { bySlug } from '../data/projects'
 import Blocks from '../components/Blocks'
 
 import { STATUS } from '../data/status'
+import { formatUpdated } from '../data/dates'
 
 export default function ProjectDetails() {
   const { id } = useParams()
@@ -12,6 +13,7 @@ export default function ProjectDetails() {
   if (!p) return <Navigate to="/" replace />
 
   const s = STATUS[p.status]
+  const updated = formatUpdated(p.updated, true) // null when the project has no (valid) date: nothing is shown
 
   // opened from the list in this session: go back, so the search / tag filters in the URL come back too.
   // opened directly (shared link, reload in a new tab): there is no list behind us, so go to it.
@@ -19,11 +21,12 @@ export default function ProjectDetails() {
 
   return (
     <div className="text-white mt-10 mb-24 mx-auto">
-      <h1 className="flex font-bold justify-center w-full text-lg">
+      <h1 className="flex flex-wrap items-baseline justify-center gap-y-1 font-bold w-full text-lg">
         {p.repo
           ? <a className="hover:text-blue-500 underline" href={`https://github.com/${p.repo}`} target="_blank" rel="noopener noreferrer">{p.title}</a>
           : p.title}
         <span className={`px-2 ${s.color}`}>{s.label}</span>
+        {updated && <span className="whitespace-nowrap text-sm font-normal text-gray-400">· Updated {updated}</span>}
       </h1>
       <p className="my-5 mx-auto w-2/3">{p.description}</p>
       {p.links?.length > 0 && (

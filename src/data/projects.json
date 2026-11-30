@@ -5,6 +5,7 @@
     "summary": "Screenshot to C code",
     "image": "command.webp",
     "description": "Screenshot to C code",
+    "updated": "2026-01-01",
     "status": "hiatus",
     "tags": ["c", "cli"],
     "repo": "Nyuu-s/s2c",
@@ -69,7 +70,7 @@
     "description": "small riddle games to open presents for xmas",
     "status": "hiatus",
     "tags": ["c", "game"],
-    "repo": "https://github.com/Nyuu-s/xmasGames",
+    "repo": "Nyuu-s/xmasGames",
     "body": []
   },
   {
