@@ -12,8 +12,7 @@ function App() {
 
   const TODOS = [
     // add todos here
-    "Change github button from logo to explicit button same level as the tags but to the right 'open repo'",
-    "Finish sync command to strip time of the timestamp and edit each project with result of the fetch"
+    "Finish filling projects details"
   ]
 
   return (

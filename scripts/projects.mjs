@@ -12,8 +12,20 @@ const DATA = path.join(ROOT, 'src/data/projects.json')
 const TAGS_FILE = path.join(ROOT, 'src/data/tags.js')
 const FAMILIES_FILE = path.join(ROOT, 'src/data/families.js')
 const IMAGES = path.join(ROOT, 'src/assets/images')
+const STATUS_FILE = path.join(ROOT, 'src/assets/status.json')
 
-const STATUSES = ['on', 'off', 'hiatus', 'done']
+// Valid status keys come from status.json (sorted by "order"), so adding a status there is enough.
+const STATUSES = await (async () => {
+  try {
+    const entries = Object.entries(JSON.parse(await readFile(STATUS_FILE, 'utf8')))
+    if (!entries.length) throw new Error('no status defined')
+    return entries.sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0)).map(([key]) => key)
+  } catch (e) {
+    console.error(`Cannot read statuses from src/assets/status.json: ${e.message}`)
+    process.exit(1)
+  }
+})()
+
 const BLOCKS = ['text', 'image', 'video', 'youtube']
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const KEY_RE = /^[a-z][a-z0-9_]*$/
@@ -28,6 +40,10 @@ const load = async () => JSON.parse(await readFile(DATA, 'utf8'))
 const tagsText = () => readFile(TAGS_FILE, 'utf8')
 const tagKeys = async () => [...(await tagsText()).matchAll(/^\s+(\w+):\s*\{/gm)].map((m) => m[1])
 // family keys are the entries of FAMILIES in families.js (language, kind, ...)
+// colors only matter per tag when COLOR_BY is 'tag'; with 'family' a tag takes its family's color
+const colorByFamily = async () => /COLOR_BY\s*=\s*'family'/.test(await readFile(FAMILIES_FILE, 'utf8'))
+const familyColors = async () =>
+  Object.fromEntries([...(await readFile(FAMILIES_FILE, 'utf8')).matchAll(/^\s+(\w+):\s*\{\s*label:[^}]*?color:\s*'(bg-[a-z]+-\d{3})'/gm)].map((m) => [m[1], m[2]]))
 const familyKeys = async () => [...(await readFile(FAMILIES_FILE, 'utf8')).matchAll(/^\s+(\w+):\s*\{\s*label:/gm)].map((m) => m[1])
 
 const inline = (v) =>
@@ -133,19 +149,27 @@ async function resolveTags(picked, known) {
     if (!(await yes(`Tag "${key}" doesn't exist. Create it?`, 'y'))) throw new Error(`unknown tag "${key}"`)
 
     const label = await ask('  Label shown on the site', key.charAt(0).toUpperCase() + key.slice(1))
-    const suggested = PALETTE.find((c) => !used.has(c)) ?? PALETTE[0]
-    let color
-    for (;;) {
-      color = (await ask(`  Color (${PALETTE.join(', ')})`, suggested)).toLowerCase()
-      if (PALETTE.includes(color)) break
-    }
-    used.add(color)
 
     const families = await familyKeys()
     let family
     do family = (await ask(`  Family (${families.join(', ')})`, families[0])).toLowerCase()
     while (!families.includes(family))
-    created[key] = { label, color: `bg-${color}-300`, family }
+
+    let tagColor
+    const byFamily = await colorByFamily()
+    if (byFamily && (await familyColors())[family]) {
+      tagColor = (await familyColors())[family] // not shown on the site, but keeps tags.js complete if you switch back to per-tag colors
+    } else {
+      const suggested = PALETTE.find((c) => !used.has(c)) ?? PALETTE[0]
+      let color
+      for (;;) {
+        color = (await ask(`  Color (${PALETTE.join(', ')})`, suggested)).toLowerCase()
+        if (PALETTE.includes(color)) break
+      }
+      used.add(color)
+      tagColor = `bg-${color}-300`
+    }
+    created[key] = { label, color: tagColor, family }
   }
   return created
 }
