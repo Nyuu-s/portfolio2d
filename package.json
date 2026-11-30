@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "proj": "node scripts/projects.mjs"
+    "proj": "node --env-file-if-exists=.env scripts/projects.mjs"
   },
   "dependencies": {
     "react": "^18.2.0",

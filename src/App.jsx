@@ -12,14 +12,14 @@ function App() {
 
   const TODOS = [
     // add todos here
+    "Change github button from logo to explicit button same level as the tags but to the right 'open repo'",
+    "Finish sync command to strip time of the timestamp and edit each project with result of the fetch"
   ]
 
   return (
     <div className="App">
-    <NavLink to="/" className={ pathname == '/' ? "hidden" : "pl-10 pt-10 text-white text-lg font-mono font-semibold fixed"}> HOME </NavLink>
-
     <nav className="page pt-10 pb-6 text-white font-mono font-semibold">
-      
+
     {import.meta.env.DEV && TODOS.length > 0 && (
       <div className="mb-4 bg-red-900 p-3 text-base">
         <p>TODO:</p>
