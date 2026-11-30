@@ -377,6 +377,39 @@ async function bulk(field, value, ...rest) {
   for (const [k, t] of Object.entries(created)) console.log(`Created tag "${k}" (${t.label}, ${t.color}).`)
 }
 
+async function sync(){
+  console.log("synch... " )
+  const list = await load()
+  const repos = list.map(el => el.repo)
+  const valid = repos.filter( r => /^[\w.-]+\/[\w.-]+$/.test(r ?? ''))
+  const skipped = repos.filter(r => !valid.includes(r))
+
+  const fields = valid.map((r,i) => {
+    const [owner , name] = r.split('/');
+    return `r${i}: repository(owner: "${owner}", name: "${name}") { pushedAt }`;
+  })
+  const res = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ query: `{ ${fields.join('\n')} }`}),
+  });
+  if(!res.ok) throw new Error(`HTTP ${res.status}`);
+  const {data, errors} = await res.json();
+  if(!data) throw new Error(JSON.stringify(errors));
+
+  const results = valid.map((repo,i) => ({
+    repo,
+    pushed_at: data[`r${i}`]?.pushedAt ?? null,
+  }));
+
+  console.table(results)
+  if(errors) console.warn('Not found / inaccessible:', errors.map(e => e.path?.[0]));
+
+}
+
 function usage() {
   console.log(`Usage: npm run proj -- <command>      (or: node scripts/projects.mjs <command>)
 
@@ -388,6 +421,7 @@ function usage() {
   rm [slug|number]            delete a project
   mv <slug|number> <position> move a project (1 = top of the list)
   focus [slug|number]         toggle "currently in focus"
+  sync                        fetch last update dates from github
 
 A number is the one printed by "ls". Numbers change when you add, move or delete
 projects, so run "ls" first. Targets are comma separated and can mix numbers and slugs.
@@ -411,7 +445,7 @@ Editor: $VISUAL or $EDITOR, else "code --wait", else notepad / nano.`)
 // ---------- main ----------
 
 const [cmd = '', ...args] = process.argv.slice(2)
-const commands = { ls, add, edit, rm, mv, focus: toggleFocus }
+const commands = { ls, add, edit, rm, mv, focus: toggleFocus, sync }
 const [name, field] = cmd.split(':')
 
 try {

@@ -5,7 +5,7 @@
     "summary": "Screenshot to C code",
     "image": "command.webp",
     "description": "Screenshot to C code",
-    "updated": "2026-01-01",
+    "updated": "2026-11-24",
     "status": "hiatus",
     "tags": ["c", "cli"],
     "repo": "Nyuu-s/s2c",
@@ -116,6 +116,7 @@
   {
     "slug": "ulearning1",
     "title": "ULearning1",
+    "updated": "2023-01-28",
     "summary": "My first game",
     "description": "This is my first game made with Unreal Engine. It's a third-person PvE game where you can break things and kill creatures, although this project was mostly to understand how Unreal works, so it isn't a complete fine-tuned game.",
     "status": "done",
