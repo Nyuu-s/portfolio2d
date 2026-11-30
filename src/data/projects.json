@@ -30,7 +30,7 @@
     "summary": "Petanque ball distance ranker",
     "description": "Petanque ball distance ranker",
     "repo": "Nyuu-s/pballd",
-    "status": "hiatus",
+    "status": "tbs",
     "tags": ["c", "gui"],
     "updated": "2026-11-23",
     "body": []
@@ -63,7 +63,7 @@
     "title": "SwapAndJump",
     "summary": "Small platformer 2D game prototype to test different algorithms of swaping levels",
     "description": "Small platformer 2D game prototype to test different algorithms of swaping levels",
-    "status": "hiatus",
+    "status": "tbs",
     "tags": ["cpp", "game", "opengl"],
     "repo": "Nyuu-s/SwapAndJump",
     "updated": "2024-08-19",
@@ -83,13 +83,18 @@
   {
     "slug": "ll1parser",
     "title": "LL1Parser",
-    "summary": "1st attempt of Legacy Search Engine",
+    "summary": "An LL1 Parser and Parsing table generator ",
     "repo": "Nyuu-s/LL1Parser",
-    "description": "1st attempt of Legacy Search Engine",
-    "status": "off",
+    "description": "An LL1 Parser and parsing table generator ",
+    "status": "done",
     "tags": ["python"],
     "updated": "2025-06-02",
-    "body": []
+    "body": [
+      { "type": "text", "text": "This project is the 1st attempt of the Legacy Search Engine project." },
+      { "type": "text", "text": "Reads a grammar file, creates a parsing table, then parse an input file. The starting rule name must be specified." },
+      { "type": "text", "text": "Altough the grammar parser technically handles the \"Any Order\" construct, it is recommend to use it for very simple usecase as it can lead to unhandled ambigious grammars." },
+      { "type": "text", "text": "No AST nor parse tree are built during parsing, it's essentially a syntax checker as of right now." }
+    ]
   },
   {
     "slug": "legacy-search-engine",
@@ -109,7 +114,7 @@
     "description": "simple c lexing lib",
     "status": "on",
     "focus": true,
-    "tags": ["c"],
+    "tags": ["c", "lib"],
     "repo": "Nyuu-s/jedlex",
     "updated": "2026-06-29",
     "body": []
@@ -284,7 +289,7 @@
     "summary": "Two maze generation algorithms, written with p5.js",
     "description": "This is a simple project consisting of two different maze generation algorithms.",
     "status": "done",
-    "tags": ["web", "js"],
+    "tags": ["web", "p5", "js"],
     "image": "maze.webp",
     "repo": "Nyuu-s/labyJs",
     "body": [

@@ -1,0 +1,7 @@
+{
+  "on":     { "label": "In progress", "color": "text-status-on",     "order": 1 },
+  "hiatus": { "label": "On hold",     "color": "text-status-hiatus", "order": 3 },
+  "tbs":    { "label": "To be started",     "color": "text-status-tbs", "order": 4 },
+  "done":   { "label": "Done",        "color": "text-status-done",   "order": 2 },
+  "off":    { "label": "Dropped",     "color": "text-status-off",    "order": 5 }
+}
