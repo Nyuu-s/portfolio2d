@@ -31,7 +31,7 @@ export const normalize = (s) =>
   s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 
 // Plain text of a README for the search box: link / image targets and markdown symbols are left out.
-const plain = (md) => (md ?? '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_>#|]/g, ' ')
+const plain = (md) => (md ?? '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_>#|$\\{}]/g, ' ')
 
 export const projects = raw.map((p) => ({
   ...p,

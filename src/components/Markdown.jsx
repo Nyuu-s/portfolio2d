@@ -1,6 +1,10 @@
 import { Children, isValidElement } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
+import remarkGemoji from 'remark-gemoji'
+import 'katex/dist/katex.min.css'
 import { classifyMedia } from '../data/media'
 import { img, vid } from '../data/projects'
 
@@ -94,10 +98,16 @@ const components = {
     ),
 }
 
+// remark-gfm: tables, task lists, strikethrough, bare URLs
+// remark-math + rehype-katex: $inline$ and $$display$$ math (put $$ on their own lines for a centered formula)
+// remark-gemoji: :coffee: -> ☕ (only known GitHub shortcodes, never inside code)
+const remarkPlugins = [remarkGfm, remarkMath, remarkGemoji]
+const rehypePlugins = [rehypeKatex]
+
 // skipHtml: raw HTML in a README (<p align="center">, <img>...) is dropped instead of being shown as text.
 export default function Markdown({ text }) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} skipHtml>
+    <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components} skipHtml>
       {text}
     </ReactMarkdown>
   )

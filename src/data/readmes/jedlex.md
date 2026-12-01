@@ -1,1 +1,1 @@
-simple c lexing lib
+basic lexing lib
