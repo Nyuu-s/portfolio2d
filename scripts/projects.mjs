@@ -1,10 +1,12 @@
-import { readFile, writeFile, readdir, mkdtemp, rm as rmDir } from 'node:fs/promises'
+import { readFile, writeFile, readdir, mkdtemp, mkdir, rename, rm as rmDir } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline/promises'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { parseRepo } from '../src/data/repo.js'
+import { cleanReadme, normalizeNewlines, absolutizeLinks, relativeImages, proseLines } from './readme.mjs'
+import { classifyMedia } from '../src/data/media.js'
 import { isDateString } from '../src/data/dates.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -12,6 +14,8 @@ const DATA = path.join(ROOT, 'src/data/projects.json')
 const TAGS_FILE = path.join(ROOT, 'src/data/tags.js')
 const FAMILIES_FILE = path.join(ROOT, 'src/data/families.js')
 const IMAGES = path.join(ROOT, 'src/assets/images')
+const VIDEOS = path.join(ROOT, 'src/assets/videos')
+const README_DIR = path.join(ROOT, 'src/data/readmes') // one <slug>.md per project, shown on its details page
 const STATUS_FILE = path.join(ROOT, 'src/assets/status.json')
 
 // Valid status keys come from status.json (sorted by "order"), so adding a status there is enough.
@@ -26,7 +30,6 @@ const STATUSES = await (async () => {
   }
 })()
 
-const BLOCKS = ['text', 'image', 'video', 'youtube']
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const KEY_RE = /^[a-z][a-z0-9_]*$/
 const PALETTE = [
@@ -73,7 +76,7 @@ function validate(list, tags) {
     if (!SLUG_RE.test(p.slug ?? '')) return `#${i}: invalid slug "${p.slug}"`
     if (seen.has(p.slug)) return `duplicate slug "${p.slug}"`
     seen.add(p.slug)
-    for (const k of ['title', 'summary', 'description'])
+    for (const k of ['title', 'summary'])
       if (typeof p[k] !== 'string' || !p[k].trim()) return `${p.slug}: "${k}" is required`
     if ('image' in p && typeof p.image !== 'string') return `${p.slug}: "image" must be a string`
     if ('updated' in p && !isDateString(p.updated))
@@ -83,8 +86,6 @@ function validate(list, tags) {
     if (!Array.isArray(p.tags)) return `${p.slug}: tags must be an array`
     const bad = p.tags.filter((t) => !tags.includes(t))
     if (bad.length) return `${p.slug}: unknown tag(s) ${bad.join(', ')}`
-    if (!Array.isArray(p.body)) return `${p.slug}: body must be an array`
-    for (const b of p.body) if (!BLOCKS.includes(b?.type)) return `${p.slug}: unknown block type "${b?.type}"`
   }
   return null
 }
@@ -108,6 +109,17 @@ async function save(list, tags, newTags = {}) {
   await writeFile(DATA, format(list))
   tags.push(...Object.keys(newTags))
 }
+
+// ---------- readmes ----------
+
+const readmeFile = (slug) => path.join(README_DIR, `${slug}.md`)
+const readReadme = (slug) => readFile(readmeFile(slug), 'utf8').catch((e) => (e.code === 'ENOENT' ? null : Promise.reject(e)))
+const writeReadme = async (slug, text) => {
+  await mkdir(README_DIR, { recursive: true })
+  await writeFile(readmeFile(slug), text)
+}
+const readmeSlugs = async () =>
+  new Set((await readdir(README_DIR).catch(() => [])).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)))
 
 // ---------- prompts ----------
 
@@ -213,9 +225,9 @@ const withFocus = (p, on) => {
 // ---------- commands ----------
 
 async function ls() {
-  const list = await load()
+  const [list, readmes] = await Promise.all([load(), readmeSlugs()])
   list.forEach((p, i) =>
-    console.log(`${String(i + 1).padStart(2)}. ${p.focus ? '★' : ' '} ${p.slug.padEnd(22)} ${p.status.padEnd(7)} ${p.title}`)
+    console.log(`${String(i + 1).padStart(2)}. ${p.focus ? '★' : ' '} ${p.slug.padEnd(22)} ${p.status.padEnd(7)} ${p.title}${readmes.has(p.slug) ? '  [readme]' : ''}`)
   )
 }
 
@@ -227,7 +239,6 @@ async function add() {
   while (!SLUG_RE.test(slug) || list.some((p) => p.slug === slug)) slug = await need('Slug invalid or already used, try another')
 
   const summary = await need('Summary (card text)')
-  const description = await ask('Description (top of details page)', summary)
 
   let status = await ask(`Status (${STATUSES.join('/')})`, 'on')
   while (!STATUSES.includes(status)) status = await ask(`Pick one of ${STATUSES.join('/')}`, 'on')
@@ -258,18 +269,23 @@ async function add() {
   const focus = await yes('Currently in focus?')
 
   const p = {
-    slug, title, summary, description, status,
+    slug, title, summary, status,
     ...(focus && { focus: true }),
     tags: picked,
     ...(image && { image }),
     ...(repo && { repo }),
-    body: [],
   }
   await save([p, ...list], tags, created)
   console.log(`Added "${slug}" at the top.`)
   for (const [k, t] of Object.entries(created)) console.log(`Created tag "${k}" (${t.label}, ${t.color}).`)
 
-  if (await yes('Open it in your editor to write links / the details content now?', 'y')) await edit(slug)
+  // the details page text is the README: start it with the summary so the page isn't empty
+  await writeReadme(slug, `${summary}\n`)
+  console.log(`Created src/data/readmes/${slug}.md (the text of its details page).`)
+  if (await yes('Open it in your editor now?', 'y')) {
+    closePrompt()
+    spawnSync(`${editor()} "${readmeFile(slug)}"`, { shell: true, stdio: 'inherit' })
+  }
 }
 
 async function edit(slugArg) {
@@ -292,6 +308,12 @@ async function edit(slugArg) {
         const created = await resolveTags([...new Set(Array.isArray(edited.tags) ? edited.tags : [])], tags)
         await save(list.map((p, j) => (j === i ? edited : p)), tags, created)
         console.log(`Saved "${edited.slug}".`)
+        if (edited.slug !== slug && (await readReadme(slug)) !== null) {
+          if ((await readReadme(edited.slug)) === null) {
+            await rename(readmeFile(slug), readmeFile(edited.slug))
+            console.log(`Renamed its README to ${edited.slug}.md.`)
+          } else console.log(`! src/data/readmes/${slug}.md was left in place: ${edited.slug}.md already exists.`)
+        }
         for (const [k, t] of Object.entries(created)) console.log(`Created tag "${k}" (${t.label}, ${t.color}).`)
         return
       } catch (e) {
@@ -312,7 +334,9 @@ async function rm(slugArg) {
   const slug = p.slug
   if (!(await yes(`Delete "${p.title}"?`))) return console.log('Cancelled.')
   await save(list.filter((x) => x !== p), tags)
-  console.log(`Deleted "${slug}".`)
+  const hadReadme = (await readReadme(slug)) !== null
+  if (hadReadme) await rmDir(readmeFile(slug), { force: true })
+  console.log(`Deleted "${slug}"${hadReadme ? ' and its README' : ''}.`)
 }
 
 async function mv(slug, position) {
@@ -337,7 +361,7 @@ async function toggleFocus(slugArg) {
   console.log(`"${slug}" is ${on ? 'now' : 'no longer'} in focus.`)
 }
 
-const BULK_TEXT = ['title', 'summary', 'description', 'image', 'repo', 'updated']
+const BULK_TEXT = ['title', 'summary', 'image', 'repo', 'updated']
 const BULK_OPTIONAL = ['image', 'repo', 'updated'] // an empty value removes these
 const BULK_FIELDS = ['status', 'focus', 'tags', ...BULK_TEXT]
 const YES = ['true', 'yes', 'y', 'on', '1']
@@ -444,25 +468,20 @@ async function pushedDates(repos, token) {
   return out
 }
 
-async function sync(...flags) {
-  const dry = flags.includes('--dry')
-  if (flags.some((f) => f !== '--dry')) return usage()
-
-  const token = process.env.GITHUB_TOKEN?.trim()
-  if (!token) throw new Error('GITHUB_TOKEN is not set (put GITHUB_TOKEN=... in .env, or export it in your shell).')
-
-  const [list, tags] = await Promise.all([load(), tagKeys()])
+// idx: indexes (in `list`) of the projects to look at
+async function syncDates(list, tags, idx, token, dry) {
   const keyOf = (r) => `${r.owner}/${r.name}`.toLowerCase()
   const refs = list.map((p) => parseRepo(p.repo))
-  const unique = [...new Map(refs.filter(Boolean).map((r) => [keyOf(r), r])).values()]
-  if (!unique.length) return console.log('No project has a GitHub repo.')
+  const unique = [...new Map(idx.map((i) => refs[i]).filter(Boolean).map((r) => [keyOf(r), r])).values()]
+  if (!unique.length) return console.log('Dates: none of these projects has a GitHub repo.')
 
-  console.log(`Asking GitHub about ${unique.length} repo${unique.length > 1 ? 's' : ''}...`)
+  console.log(`Dates: asking GitHub about ${unique.length} repo${unique.length > 1 ? 's' : ''}...`)
   const pushed = await pushedDates(unique, token)
 
   const rows = []
   let changed = 0
   const next = list.map((p, i) => {
+    if (!idx.includes(i)) return p
     const row = { '#': i + 1, slug: p.slug, repo: p.repo ?? '', before: p.updated ?? '-', after: '-', result: '' }
     if (!refs[i]) {
       if (!p.repo) return p // nothing to sync, not worth a line
@@ -488,10 +507,199 @@ async function sync(...flags) {
   if (rows.some((r) => r.result.startsWith('kept')))
     console.log('"not found / no access": the repo is private or misspelled, or the token cannot see it (see the token\'s repository access).')
 
-  if (!changed) return console.log('Nothing to change.')
-  if (dry) return console.log(`Dry run: ${changed} project(s) would change, nothing written.`)
+  if (!changed) return console.log('Dates: nothing to change.')
+  if (dry) return console.log(`Dates: dry run, ${changed} project(s) would change, nothing written.`)
   await save(next, tags)
-  console.log(`Wrote ${changed} change${changed > 1 ? 's' : ''} to src/data/projects.json.`)
+  console.log(`Dates: wrote ${changed} change${changed > 1 ? 's' : ''} to src/data/projects.json.`)
+}
+
+// ---------- readme: the long text of the details page ----------
+
+const splitArgs = (args) => ({ flags: args.filter((a) => a.startsWith('--')), pos: args.filter((a) => !a.startsWith('--')) })
+const lines = (t) => t.split('\n').length - 1
+
+// edit:desc <file.md> [target] [--raw]    copies a local markdown file in as the project's README
+// edit:desc --remove [target]             deletes it
+async function desc(...args) {
+  const { flags, pos } = splitArgs(args)
+  if (flags.some((f) => !['--raw', '--remove'].includes(f))) return usage()
+  const remove = flags.includes('--remove')
+  const [file, ...rest] = remove ? ['', ...pos] : pos
+  if (!remove && !file) return usage()
+
+  const list = await load()
+  let targets = rest.join(',').split(',').map((s) => s.trim()).filter(Boolean)
+  if (!targets.length) {
+    await ls()
+    targets = [await need('Slug or number')]
+  }
+  if (targets.length > 1) throw new Error('edit:desc takes one project at a time')
+  const i = resolve(list, targets[0])
+  if (i < 0) return console.log(`No project "${targets[0]}".`)
+  const slug = list[i].slug
+
+  if (remove) {
+    if ((await readReadme(slug)) === null) return console.log(`"${slug}" has no README.`)
+    await rmDir(readmeFile(slug), { force: true })
+    return console.log(`Removed the README of "${slug}".`)
+  }
+
+  let text
+  try {
+    text = await readFile(path.resolve(file), 'utf8')
+  } catch (e) {
+    throw new Error(e.code === 'ENOENT' ? `File not found: ${path.resolve(file)}` : e.message)
+  }
+  const out = flags.includes('--raw') ? normalizeNewlines(text) : cleanReadme(text)
+  if (!out.trim()) throw new Error('Nothing left after removing the title and badges (use --raw to keep everything).')
+  const existed = (await readReadme(slug)) !== null
+  await writeReadme(slug, out)
+  console.log(`${existed ? 'Replaced' : 'Saved'} the README of "${slug}" (${lines(out)} lines) -> src/data/readmes/${slug}.md`)
+
+  const rel = relativeImages(out)
+  if (rel.length)
+    console.log(`! ${rel.length} image path(s) are relative and won't load on the site (use a full URL, or "gh:sync --readme" to pull from GitHub):\n    ${rel.slice(0, 5).join('\n    ')}${rel.length > 5 ? '\n    ...' : ''}`)
+}
+
+// GET /repos/{owner}/{name}/readme, raw markdown. Public repos work without a token; private ones need GITHUB_TOKEN.
+// -> text, or null when the repo has no README / isn't visible.
+async function fetchReadme({ owner, name }, token) {
+  let res
+  try {
+    res = await fetch(`https://api.github.com/repos/${owner}/${name}/readme`, {
+      headers: {
+        Accept: 'application/vnd.github.raw+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      signal: AbortSignal.timeout(15_000),
+    })
+  } catch (e) {
+    throw new Error(`Could not reach GitHub: ${e.name === 'TimeoutError' ? 'no answer after 15 s' : e.message}`)
+  }
+  if (res.status === 404) return null
+  if (!res.ok) {
+    const body = await res.json().catch(() => null)
+    throw new Error(`GitHub answered HTTP ${res.status}${body?.message ? `: ${body.message}` : ''} (${owner}/${name})`)
+  }
+  return res.text()
+}
+
+// An existing README is never overwritten unless --force: it may hold text you wrote or edited.
+async function syncReadmes(list, idx, token, { force, dry, raw }) {
+  const rows = []
+  let failure
+  try {
+    for (const i of idx) {
+      const p = list[i]
+      const row = { '#': i + 1, slug: p.slug, repo: p.repo ?? '', result: '' }
+      const ref = parseRepo(p.repo)
+      if (!ref) {
+        if (p.repo) rows.push({ ...row, result: 'skipped: not a GitHub repo' })
+        continue
+      }
+      const current = await readReadme(p.slug)
+      if (current !== null && !force) {
+        rows.push({ ...row, result: 'kept: has a README (--force replaces it)' })
+        continue
+      }
+      const text = await fetchReadme(ref, token)
+      if (text === null) {
+        rows.push({ ...row, result: 'no README / no access' })
+        continue
+      }
+      const md = absolutizeLinks(raw ? normalizeNewlines(text) : cleanReadme(text), ref)
+      if (!md.trim()) rows.push({ ...row, result: 'empty after cleanup (--raw keeps everything)' })
+      else if (md === current) rows.push({ ...row, result: 'unchanged' })
+      else if (dry) rows.push({ ...row, result: `would ${current === null ? 'add' : 'replace'} (${lines(md)} lines)` })
+      else {
+        await writeReadme(p.slug, md)
+        rows.push({ ...row, result: `${current === null ? 'added' : 'replaced'} (${lines(md)} lines)` })
+      }
+    }
+  } catch (e) {
+    failure = e // still show what was done before the failure
+  }
+
+  if (rows.length) console.table(rows)
+  else console.log('READMEs: nothing to do.')
+  if (rows.some((r) => r.result === 'no README / no access') && !token)
+    console.log('No GITHUB_TOKEN set: private repos can only be read with one.')
+  if (failure) throw failure
+}
+
+// gh:sync <--all | --date | --readme> [targets] [--force] [--dry] [--raw]
+async function ghSync(...args) {
+  const { flags, pos } = splitArgs(args)
+  const opts = new Set(flags)
+  if (flags.some((f) => !['--all', '--date', '--readme', '--force', '--dry', '--raw'].includes(f))) return usage()
+  const date = opts.has('--all') || opts.has('--date')
+  const readmes = opts.has('--all') || opts.has('--readme')
+  if (!date && !readmes) return usage()
+
+  const token = process.env.GITHUB_TOKEN?.trim()
+  if (date && !token) throw new Error('GITHUB_TOKEN is not set (put GITHUB_TOKEN=... in .env, or export it in your shell).')
+
+  const [list, tags] = await Promise.all([load(), tagKeys()])
+  const targets = pos.join(',').split(',').map((s) => s.trim()).filter(Boolean)
+  let idx = list.map((_, i) => i)
+  if (targets.length) {
+    idx = []
+    const unknown = []
+    for (const t of targets) {
+      const i = resolve(list, t)
+      if (i < 0) unknown.push(t)
+      else if (!idx.includes(i)) idx.push(i)
+    }
+    if (unknown.length) throw new Error(`Unknown project(s): ${unknown.join(', ')} (nothing changed)`)
+  }
+
+  if (date) await syncDates(list, tags, idx, token, opts.has('--dry'))
+  if (readmes) await syncReadmes(list, idx, token, { force: opts.has('--force'), dry: opts.has('--dry'), raw: opts.has('--raw') })
+  if (opts.has('--dry')) console.log('Dry run: nothing written.')
+}
+
+// check: every image / video a README points to exists, and nothing in src/data/readmes is orphaned.
+async function check() {
+  const [list, imageFiles, videoFiles, slugs] = await Promise.all([
+    load(),
+    readdir(IMAGES).catch(() => []),
+    readdir(VIDEOS, { recursive: true }).catch(() => []),
+    readmeSlugs(),
+  ])
+  const images = new Set(imageFiles.map((f) => f.toLowerCase()))
+  const videos = new Set(videoFiles.map((f) => f.replaceAll('\\', '/').toLowerCase()))
+  const known = new Set(list.map((p) => p.slug))
+  const errors = []
+  const warnings = []
+
+  for (const slug of [...slugs].sort()) {
+    const at = `${slug}.md`
+    const text = await readReadme(slug)
+    if (!known.has(slug)) errors.push(`${at}: no project has this slug (project renamed or deleted?)`)
+    if (!text.trim()) errors.push(`${at}: empty`)
+
+    const inside = []
+    for (const { n, line } of proseLines(text)) {
+      for (const m of line.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]*)/g)) {
+        const media = classifyMedia(m[1])
+        if (media.kind === 'youtube' || media.url) continue // YouTube / web address: not checked offline
+        if (!media.name) errors.push(`${at}:${n}: image with an empty address`)
+        else if (media.kind === 'video' && !videos.has(media.name.toLowerCase())) errors.push(`${at}:${n}: video not found in src/assets/videos: ${media.name}`)
+        else if (media.kind === 'image' && !images.has(media.name.toLowerCase())) errors.push(`${at}:${n}: image not found in src/assets/images: ${media.name}`)
+      }
+      for (const m of line.matchAll(/(?<!!)\[[^\]]*\]\(\s*<?([^)\s>]*)/g))
+        if (!/^(?:https?:|mailto:)/i.test(m[1])) inside.push(`${n}: ${m[1] || '(empty)'}`)
+    }
+    if (inside.length) warnings.push(`${at}: ${inside.length} link(s) that are not web addresses show as plain text (first: line ${inside[0]})`)
+  }
+
+  const without = list.filter((p) => !slugs.has(p.slug)).map((p) => p.slug)
+  for (const e of errors) console.log(`error   ${e}`)
+  for (const w of warnings) console.log(`warning ${w}`)
+  if (without.length) console.log(`info    no README (the card summary is shown instead): ${without.join(', ')}`)
+  console.log(`Checked ${slugs.size} README${slugs.size === 1 ? '' : 's'}: ${errors.length} error${errors.length === 1 ? '' : 's'}, ${warnings.length} warning${warnings.length === 1 ? '' : 's'}.`)
+  if (errors.length) process.exitCode = 1
 }
 
 function usage() {
@@ -505,7 +713,18 @@ function usage() {
   rm [slug|number]            delete a project
   mv <slug|number> <position> move a project (1 = top of the list)
   focus [slug|number]         toggle "currently in focus"
-  sync [--dry]                set "updated" from each repo's last push on GitHub (needs GITHUB_TOKEN)
+  edit:desc <file.md> [target]
+                              use a local markdown file as the project's page text (--raw keeps title/badges, --remove deletes it)
+  gh:sync <--all|--date|--readme> [targets]
+                              pull from GitHub: --date sets "updated" from the last push (needs GITHUB_TOKEN),
+                              --readme fetches README.md into src/data/readmes (never overwrites one unless --force),
+                              --all does both. Targets limit it to some projects, default: all. --dry previews.
+  check                       check that every image / video used in the READMEs exists
+
+The text of a project's details page is src/data/readmes/<slug>.md (markdown). In it:
+  ![alt](shot.webp)                   image from src/assets/images (add #half or #full for a smaller / full-width picture)
+  ![](ulearning1/clip.mp4)            video from src/assets/videos
+  ![title](https://youtu.be/ID)       YouTube player (a normal watch / share link, playlists with &list=...)
 
 A number is the one printed by "ls". Numbers change when you add, move or delete
 projects, so run "ls" first. Targets are comma separated and can mix numbers and slugs.
@@ -515,7 +734,7 @@ Bulk fields (edit:<field>):
   focus        on | off
   tags         cpp,gui  replaces the tags   |   +cpp,-gui  adds / removes
   updated      YYYY-MM-DD ("" removes it)
-  title summary description image repo     text ("" removes image and repo)
+  title summary image repo     text ("" removes image and repo)
 
 Examples:
   npm run proj -- ls
@@ -524,7 +743,11 @@ Examples:
   npm run proj -- edit:tags +opengl,-gui 2,4
   npm run proj -- edit:focus on my-slug
   npm run proj -- edit:updated 2026-11-27 3
-  npm run proj -- sync --dry
+  npm run proj -- edit:desc ../my-tool/README.md my-slug
+  npm run proj -- gh:sync --date --dry
+  npm run proj -- gh:sync --readme 3,5
+  npm run proj -- gh:sync --all --force my-slug
+  npm run proj -- check
 
 Editor: $VISUAL or $EDITOR, else "code --wait", else notepad / nano.`)
 }
@@ -532,11 +755,12 @@ Editor: $VISUAL or $EDITOR, else "code --wait", else notepad / nano.`)
 // ---------- main ----------
 
 const [cmd = '', ...args] = process.argv.slice(2)
-const commands = { ls, add, edit, rm, mv, focus: toggleFocus, sync }
+const commands = { ls, add, edit, rm, mv, focus: toggleFocus, 'gh:sync': ghSync, check }
 const [name, field] = cmd.split(':')
 
 try {
-  if (name === 'edit' && field) await bulk(field, ...args)
+  if (name === 'edit' && field === 'desc') await desc(...args)
+  else if (name === 'edit' && field) await bulk(field, ...args)
   else await (commands[cmd] ?? usage)(...args)
 } catch (e) {
   console.error(e.message)
