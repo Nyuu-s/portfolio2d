@@ -1,5 +1,13 @@
 [
   {
+    "slug": "myb",
+    "title": "Make your bingo",
+    "summary": "An playable, sharable bingo generator",
+    "status": "done",
+    "tags": ["web", "ts", "vite", "cloudflare"],
+    "repo": "Nyuu-s/myb"
+  },
+  {
     "slug": "s2c",
     "title": "s2c",
     "summary": "Screenshot to C code",
@@ -25,7 +33,7 @@
     "title": "pballd",
     "summary": "Petanque ball distance ranker",
     "repo": "Nyuu-s/pballd",
-    "status": "tbs",
+    "status": "off",
     "tags": ["c", "gui"],
     "updated": "2026-11-23"
   },
@@ -34,7 +42,8 @@
     "title": "coib",
     "image": "command.webp",
     "summary": "Compile Objects Into Binary, a nob.h inspired build tool",
-    "status": "done",
+    "status": "on",
+    "focus": true,
     "tags": ["c", "cli"],
     "repo": "Nyuu-s/coib",
     "updated": "2026-11-23"

@@ -17,4 +17,7 @@ export const TAGS = {
   opengl: { label: 'OpenGL',     color: 'bg-blue-300',    family: 'framework' },
   uwp:    { label: 'UWP',        color: 'bg-lime-300',    family: 'framework' },
   p5: { label: 'p5', color: 'bg-teal-300', family: 'framework' },
+  ts: { label: 'TS', color: 'bg-amber-300', family: 'language' },
+  vite: { label: 'Vite', color: 'bg-teal-300', family: 'framework' },
+  cloudflare: { label: 'Cloudflare', color: 'bg-yellow-300', family: 'context' },
 }
