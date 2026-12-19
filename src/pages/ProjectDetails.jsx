@@ -1,6 +1,7 @@
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { bySlug } from '../data/projects'
-import Blocks from '../components/Blocks'
+import Readme from '../components/Readme'
+import { readmeOf } from '../data/readmes'
 
 import { STATUS } from '../data/status'
 import { formatUpdated } from '../data/dates'
@@ -13,6 +14,7 @@ export default function ProjectDetails() {
   if (!p) return <Navigate to="/" replace />
 
   const s = STATUS[p.status]
+  const readme = readmeOf(p.slug) // the page text: src/data/readmes/<slug>.md (the card summary is shown when there is none)
   const updated = formatUpdated(p.updated, true) // null when the project has no (valid) date: nothing is shown
 
   // opened from the list in this session: go back, so the search / tag filters in the URL come back too.
@@ -28,15 +30,7 @@ export default function ProjectDetails() {
         <span className={`px-2 ${s.color}`}>{s.label}</span>
         {updated && <span className="whitespace-nowrap text-sm font-normal text-gray-400">· Updated {updated}</span>}
       </h1>
-      <p className="my-5 mx-auto w-2/3">{p.description}</p>
-      {p.links?.length > 0 && (
-        <ul className="my-5 mx-auto w-2/3">
-          {p.links.map((l) => (
-            <li key={l.href}><a className="text-sky-400 underline hover:text-blue-500" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a></li>
-          ))}
-        </ul>
-      )}
-      <Blocks blocks={p.body} />
+      {readme ? <Readme text={readme} /> : <p className="my-5 mx-auto w-2/3">{p.summary}</p>}
 
       {/* stays on screen while you scroll a long page; mb-24 above keeps the end of the page clear of it */}
       <button

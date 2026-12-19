@@ -1,0 +1,1 @@
+A tool to anlyse mainframe codebases, essentialy a static analyzer intended to find hotspots where a one to one translation would cause performance issues. Requires a legacy lexer/parser, and an analyzer. Unfortunatly with the upcoming AI improvements, this project wasn't as useful as I wished for, so I couldn't invest much time in it.
