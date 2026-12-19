@@ -98,6 +98,16 @@ def draw_wrapped_text(c, text, x, y, max_width, font, size, color, line_height=N
     return y
 
 
+def load_photo(path):
+    """The photo as phones and editors show it: a JPEG's rotation tag (EXIF) is applied,
+    otherwise a portrait shot can come out sideways."""
+    from PIL import Image, ImageOps   # Pillow is installed with reportlab
+    with Image.open(path) as im:
+        im = ImageOps.exif_transpose(im)
+        im.load()
+    return ImageReader(im)
+
+
 def draw_bullet(c, x, y, color):
     """Small right-pointing triangle (the ▸ glyph is not in Helvetica and printed as a black box)."""
     c.setFillColor(color)
@@ -192,26 +202,18 @@ def build(output_path, data, lang):
     photo_cy  = H - 62
 
     if data.get("photo"):
-        img = ImageReader(str(data["photo"]))
+        img = load_photo(data["photo"])
         iw, ih = img.getSize()
         box = photo_r * 2
 
-        is_square = abs(iw - ih) / max(iw, ih) < 0.02   # 2% tolerance
+        # Always a circle: the image covers it (scaled so its shorter side fits, centered),
+        # so a photo that isn't exactly square is cropped instead of changing the shape.
+        scale = box / min(iw, ih)
+        dw, dh = iw * scale, ih * scale
 
         c.saveState()
         p = c.beginPath()
-
-        if is_square:
-            # Circle, image fills the box
-            p.circle(photo_cx, photo_cy, photo_r)
-            dw = dh = box
-        else:
-            # Rounded rectangle, image fitted inside the box with its own aspect ratio
-            scale = box / max(iw, ih)
-            dw, dh = iw * scale, ih * scale
-            corner = min(dw, dh) * 0.12                 # corner radius, tune to taste
-            p.roundRect(photo_cx - dw / 2, photo_cy - dh / 2, dw, dh, corner)
-
+        p.circle(photo_cx, photo_cy, photo_r)
         c.clipPath(p, stroke=0, fill=0)
         c.drawImage(img, photo_cx - dw / 2, photo_cy - dh / 2,
                     width=dw, height=dh, mask='auto')
