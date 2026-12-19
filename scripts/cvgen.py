@@ -38,6 +38,7 @@ SIDE_W     = 175                             # sidebar width in pts
 MARGIN_S   = 20                              # sidebar inner margin
 MARGIN_R   = 28                              # right panel margin
 TOP_PAD    = 30
+PHOTO_DPI  = 300                             # photo resolution kept in the PDF (300 = sharp when printed)
 
 # ── Fonts ────────────────────────────────────────────────────────────────────
 # Using built-in Helvetica family — always available
@@ -98,14 +99,23 @@ def draw_wrapped_text(c, text, x, y, max_width, font, size, color, line_height=N
     return y
 
 
-def load_photo(path):
-    """The photo as phones and editors show it: a JPEG's rotation tag (EXIF) is applied,
-    otherwise a portrait shot can come out sideways."""
+def load_photo(path, size_pt):
+    """The photo ready for the PDF: turned upright (a JPEG's EXIF rotation tag is applied, otherwise a
+    portrait shot can come out sideways), shrunk to what the circle needs and stored as JPEG.
+    Without that, a phone photo makes the PDF several MB (the circle is under 3 cm wide)."""
+    from io import BytesIO
     from PIL import Image, ImageOps   # Pillow is installed with reportlab
+
+    target = round(size_pt / 72 * PHOTO_DPI)   # pixels of the circle's shorter side
     with Image.open(path) as im:
-        im = ImageOps.exif_transpose(im)
-        im.load()
-    return ImageReader(im)
+        im = ImageOps.exif_transpose(im).convert("RGB")
+    ratio = target / min(im.size)
+    if ratio < 1:
+        im = im.resize((round(im.width * ratio), round(im.height * ratio)), Image.LANCZOS)
+    buf = BytesIO()
+    im.save(buf, "JPEG", quality=88, optimize=True)
+    buf.seek(0)
+    return ImageReader(buf)
 
 
 def draw_bullet(c, x, y, color):
@@ -202,9 +212,9 @@ def build(output_path, data, lang):
     photo_cy  = H - 62
 
     if data.get("photo"):
-        img = load_photo(data["photo"])
-        iw, ih = img.getSize()
         box = photo_r * 2
+        img = load_photo(data["photo"], box)
+        iw, ih = img.getSize()
 
         # Always a circle: the image covers it (scaled so its shorter side fits, centered),
         # so a photo that isn't exactly square is cropped instead of changing the shape.
