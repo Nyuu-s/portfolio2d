@@ -1,0 +1,142 @@
+{
+  "_help": [
+    "Content of the CV, for every language. Any text can be a plain string (same in every language)",
+    "or an object with one entry per language: { \"en\": \"...\", \"fr\": \"...\" }.",
+    "To add a language: add its code to 'langs', then its translation next to the others.",
+    "Missing translations fall back to the first language of 'langs' (cvgen prints which ones).",
+    "Contact icons: mail, phone and home are drawn as shapes; any other text (web, in, gh) is printed as is.",
+    "Paths (photo) are relative to this file."
+  ],
+  "langs": ["en", "fr"],
+  "photo": "photo.jpg",
+
+  "labels": {
+    "contact":    { "en": "Contact",                 "fr": "Contact" },
+    "languages":  { "en": "Languages",               "fr": "Langues" },
+    "tech":       { "en": "Tech Stack",              "fr": "Compétences techniques" },
+    "hobbies":    { "en": "Hobbies & Interests",     "fr": "Loisirs" },
+    "experience": { "en": "Professional Experience", "fr": "Expérience professionnelle" },
+    "education":  { "en": "Education",               "fr": "Formation" },
+    "philosophy": { "en": "Interests & Philosophy",  "fr": "Intérêts et philosophie" },
+    "photo":      { "en": "Photo",                   "fr": "Photo" }
+  },
+
+  "name": "Edgar Jacquemoud",
+  "role": { "en": "Software Developer", "fr": "Développeur logiciel" },
+
+  "contact": [
+    { "icon": "mail", "text": "edgar.jacquemoud99@gmail.com", "kind": "mail" },
+    { "icon": "phone", "text": "+33 6 21 54 48 35" },
+    { "icon": "home", "text": "Bordeaux, France" },
+    { "icon": "web", "text": "edgar.jacquemoud.com",         "kind": "link" },
+    { "icon": "in",  "text": "linkedin.com/in/edgargamedev", "kind": "link" },
+    { "icon": "gh",  "text": "github.com/Nyuu-s",            "kind": "link" }
+  ],
+
+  "languages": [
+    { "name": { "en": "French",  "fr": "Français" }, "level": { "en": "Native", "fr": "Langue maternelle" } },
+    { "name": { "en": "English", "fr": "Anglais" },  "level": "" },
+    { "name": { "en": "Spanish", "fr": "Espagnol" }, "level": "" }
+  ],
+
+  "tech": [
+    "C · C++ · Rust",
+    "Cobol · zOS · AS400 · GS21",
+    "Python · Javascript · Typescript",
+    "PostgreSQL · Angular · React",
+    "Java · Spring Boot 4",
+    "OpenGL · Unreal Engine"
+  ],
+
+  "hobbies": [
+    { "en": "Reverse engineering", "fr": "Rétro-ingénierie" },
+    { "en": "Video games",         "fr": "Jeux vidéo" },
+    { "en": "Basketball",          "fr": "Basketball" },
+    { "en": "Astronomy",           "fr": "Astronomie" }
+  ],
+
+  "experience": [
+    {
+      "title":   { "en": "AWS Blu Age Mainframe Modernization", "fr": "Modernisation mainframe AWS Blu Age" },
+      "company": "AUBAY",
+      "period":  { "en": "June 2023 – Present", "fr": "Juin 2023 – Aujourd'hui" },
+      "bullets": [
+        { "en": "Contractor mission for AWS Blu Age Mainframe Modernization.",
+          "fr": "Mission de prestation pour AWS Blu Age Mainframe Modernization." },
+        { "en": "Modernization of zOS/AS400 Cobol code to Java.",
+          "fr": "Modernisation de code Cobol zOS/AS400 vers Java." },
+        { "en": "Spring Boot 4 for the backend and Angular for the frontend.",
+          "fr": "Spring Boot 4 pour le backend et Angular pour le frontend." }
+      ]
+    },
+    {
+      "title":   { "en": "Research & Development Internship", "fr": "Stage recherche et développement" },
+      "company": { "en": "LIRMM, Montpellier Laboratory", "fr": "LIRMM, Laboratoire de Montpellier" },
+      "period":  { "en": "February – August 2022", "fr": "Février – Août 2022" },
+      "bullets": [
+        { "en": "Research on the development of a CMS that produces accessible websites.",
+          "fr": "Étude autour du développement d'un CMS produisant des sites web accessibles." },
+        { "en": "Built a tool listing accessibility criteria, to ease the development of the future CMS.",
+          "fr": "Développement d'une application recensant les critères d'accessibilité, pour faciliter le développement du futur CMS." },
+        { "en": "Built a database of accessibility criteria from the WCAG website, ranked by difficulty to implement and most likely matching HTML tag.",
+          "fr": "Création d'une base de critères d'accessibilité issus du site WCAG, classés par difficulté d'implémentation et balise HTML la plus probable." }
+      ]
+    },
+    {
+      "title":   { "en": "Territorial Technical Assistant", "fr": "Adjoint technique territorial" },
+      "company": { "en": "City Hall — Lyon", "fr": "Hôtel de ville — Lyon" },
+      "period":  { "en": "August 2021", "fr": "Août 2021" },
+      "bullets": [
+        { "en": "Night watchman at the City Hall.", "fr": "Surveillant de nuit de l'Hôtel de ville." }
+      ]
+    },
+    {
+      "title":   { "en": "Development Internship", "fr": "Stage développement" },
+      "company": "Solutik",
+      "period":  { "en": "January – February 2019", "fr": "Janvier – Février 2019" },
+      "bullets": [
+        { "en": "Migration of an application from AngularJS to Vue.js.", "fr": "Migration d'une application AngularJS vers Vue.js." }
+      ]
+    },
+    {
+      "title":   { "en": "Web Development Internship", "fr": "Stage développement web" },
+      "company": "Novius",
+      "period":  { "en": "May – June 2018", "fr": "Mai – Juin 2018" },
+      "bullets": [
+        { "en": "Training on the Laravel PHP framework.", "fr": "Prise en main du framework PHP Laravel." }
+      ]
+    }
+  ],
+
+  "education": [
+    {
+      "degree": { "en": "Master's degree IMAGINE – Imaging and video games", "fr": "Master Informatique, parcours IMAGINE – Image et jeux vidéo" },
+      "school": { "en": "University of Montpellier", "fr": "Université de Montpellier" },
+      "period": "2020 – 2022",
+      "detail": { "en": "Specialization: signal processing & 3D rendering", "fr": "Spécialisation : traitement du signal et rendu 3D" }
+    },
+    {
+      "degree": { "en": "BSc Computer Science", "fr": "Licence 3 Informatique" },
+      "school": { "en": "University of Rennes", "fr": "Université de Rennes" },
+      "period": "2019 – 2020",
+      "detail": ""
+    },
+    {
+      "degree": { "en": "BTS SIO (HND equiv.)", "fr": "BTS SIO" },
+      "school": { "en": "University of Rennes", "fr": "Université de Rennes" },
+      "period": "2017 – 2019",
+      "detail": { "en": "IT Services to Organizations", "fr": "Services informatiques aux organisations" }
+    },
+    {
+      "degree": { "en": "Scientific Baccalauréat (A-Levels equiv.)", "fr": "Baccalauréat scientifique" },
+      "school": "Lycée Édouard Herriot, Lyon",
+      "period": "2016 – 2017",
+      "detail": { "en": "Specialization: IT", "fr": "Option Informatique et sciences du numérique" }
+    }
+  ],
+
+  "philosophy": {
+    "en": "I believe great software is lean by design, with a minimal memory footprint and fast interactions with the end user. I favour explicit code over clever abstractions as much as possible, for the maintainers. I really enjoy learning new things in scientific fields, particularly astronomy, physics, and of course programming.",
+    "fr": "Je pense qu'un bon logiciel est sobre par conception : une empreinte mémoire minimale et des interactions rapides avec l'utilisateur. Je privilégie autant que possible un code explicite plutôt que des abstractions astucieuses, pour ceux qui le maintiennent. J'aime beaucoup apprendre de nouvelles choses dans les domaines scientifiques, notamment l'astronomie, la physique et évidemment la programmation."
+  }
+}
